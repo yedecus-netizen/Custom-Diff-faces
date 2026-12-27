@@ -13,4 +13,4 @@ Infernal 101-150, Apocalyptic 151-250, Nightmare 251-500, Extreme 501 and lower.
 - All credit goes to Wolfcube's difficulty spectrum (for icons)
 - https://geometry-dash-fan-ideas.fandom.com/wiki/The_Most_Gigantic_Wolfcube%27s_Difficulty_Spectrum_Ever#Demons
 
-Mod made by Coltroc69 on gd! https://www.youtube.com/@ColtrocGD
+Mod made by Coltroc69 (GD) https://www.youtube.com/@ColtrocGD
