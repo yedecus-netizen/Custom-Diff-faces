@@ -1,0 +1,27 @@
+name: Build Windows
+
+on:
+  workflow_dispatch:
+  push:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download faces and icon
+        run: |
+          python -m pip install pillow
+          python tools/get_faces.py
+
+      - uses: geode-sdk/build-geode-mod@main
+        id: build
+        with:
+          target: Win64
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aredl-faces
+          path: ${{ steps.build.outputs.build-output }}/*.geode
+          if-no-files-found: error
