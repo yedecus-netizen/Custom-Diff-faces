@@ -7,7 +7,7 @@
 #include <unordered_map>
 #include <vector>
 
-// The AREDL ranking: loaded from the last session at once, then refreshed online.
+
 namespace aredl {
 using namespace geode::prelude;
 
@@ -31,7 +31,7 @@ inline void refresh() {
     if (fetching) return;
     fetching = true;
     failed = false;
-    static auto* task = new async::TaskHolder<web::WebResponse>(); // lives as long as the game
+    static auto* task = new async::TaskHolder<web::WebResponse>(); 
     task->spawn(
         web::WebRequest().get("https://api.aredl.net/v2/api/aredl/levels"),
         [](web::WebResponse response) {
