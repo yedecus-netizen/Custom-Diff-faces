@@ -18,7 +18,7 @@ $on_mod(Loaded) {
 namespace {
 
 constexpr int PER_PAGE = 10;
-int s_openTier = -1; // tier the next LevelBrowserLayer should show
+int s_openTier = -1; 
 
 bool isExtreme(GJGameLevel* level) {
     return level && level->m_stars.value() == 10 && level->m_demon.value() > 0 && level->m_demonDifficulty == 6;
@@ -29,8 +29,7 @@ CCSize vanillaFaceSize() {
     return {30.f, 30.f};
 }
 
-// Face, with optional lines under it. The node's origin is the CENTRE of the game's own face, so a bigger
-// face grows evenly around it and stays in the middle of the rating fire.
+
 CCNode* makeBadge(int tierIndex, float faceScale, bool showName, int rank = 0) {
     auto const& tier = tiers::ALL[tierIndex];
     auto const base = vanillaFaceSize();
@@ -79,12 +78,12 @@ class Overlay : public CCNode {
             return;
         }
         m_target->setOpacity(0);
-        // lists show only the face (and the number, if you turn it on)
+       
         bool const inList = std::string_view(m_offsetKey) == "list-offset";
         int const rank = inList && Mod::get()->getSettingValue<bool>("rank-in-lists") ? position : 0;
         auto badge = makeBadge(tier, Mod::get()->getSettingValue<double>("face-size"), !inList, rank);
         auto const size = m_target->getContentSize();
-        // exactly where the game draws its face: at the top of the difficulty sprite
+       
         float const offset = Mod::get()->getSettingValue<double>(m_offsetKey);
         badge->setPosition({size.width / 2, size.height - vanillaFaceSize().height / 2 + offset});
         this->addChild(badge);
