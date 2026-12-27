@@ -29,11 +29,11 @@ CCSize vanillaFaceSize() {
     return {30.f, 30.f};
 }
 
-// Face, name and optionally rank, laid out downwards from y = 0 (the top of the face).
-CCNode* makeBadge(int tierIndex, int position) {
+// Face and name. The node's origin is the CENTRE of the game's own face, so a bigger
+// face grows evenly around it and stays in the middle of the rating fire.
+CCNode* makeBadge(int tierIndex, float faceScale) {
     auto const& tier = tiers::ALL[tierIndex];
     auto const base = vanillaFaceSize();
-    float const faceScale = Mod::get()->getSettingValue<double>("face-scale");
     float const textScale = Mod::get()->getSettingValue<double>("text-scale");
 
     auto node = CCNode::create();
@@ -42,24 +42,17 @@ CCNode* makeBadge(int tierIndex, int position) {
         : CCSprite::createWithSpriteFrameName("diffIcon_10_btn_001.png");
     if (!face) face = CCSprite::createWithSpriteFrameName("diffIcon_10_btn_001.png");
     face->setScale(faceScale * std::min(base.width / face->getContentWidth(), base.height / face->getContentHeight()));
-    face->setAnchorPoint({0.5f, 1.f});
     face->setPosition({0.f, 0.f});
     node->addChild(face);
 
-    float y = -base.height * faceScale - 1.f;
-    auto addLine = [&](char const* text, float scale, ccColor3B color) {
+    float y = -base.height * faceScale / 2 - 0.5f;
+    for (char const* text : {tier.name, "Demon"}) {
         auto label = CCLabelBMFont::create(text, "bigFont.fnt");
-        label->setColor(color);
-        label->limitLabelWidth(base.width * 1.5f * textScale, scale * textScale, 0.05f);
+        label->limitLabelWidth(base.width * 1.5f * textScale, 0.28f * textScale, 0.05f);
         label->setAnchorPoint({0.5f, 1.f});
         label->setPosition({0.f, y});
         node->addChild(label);
         y -= label->getScaledContentSize().height * 0.85f;
-    };
-    addLine(tier.name, 0.28f, {255, 255, 255});
-    addLine("Demon", 0.28f, {255, 255, 255});
-    if (position > 0 && Mod::get()->getSettingValue<bool>("show-rank")) {
-        addLine(fmt::format("No. {}", position).c_str(), 0.25f, {255, 220, 80});
     }
     return node;
 }
@@ -69,6 +62,7 @@ class Overlay : public CCNode {
     GJDifficultySprite* m_target = nullptr;
     int m_levelID = 0;
     int m_revision = -1;
+    char const* m_offsetKey = "list-offset";
 
     void redraw() {
         m_revision = aredl::revision;
@@ -82,16 +76,16 @@ class Overlay : public CCNode {
             return;
         }
         m_target->setOpacity(0);
-        auto badge = makeBadge(tier, position);
+        auto badge = makeBadge(tier, Mod::get()->getSettingValue<double>("face-size"));
         auto const size = m_target->getContentSize();
-        // nudge up so the rank line does not cover the stars underneath
-        float const lift = Mod::get()->getSettingValue<bool>("show-rank") ? 6.f : 0.f;
-        badge->setPosition({size.width / 2, size.height + lift});
+        // exactly where the game draws its face: at the top of the difficulty sprite
+        float const offset = Mod::get()->getSettingValue<double>(m_offsetKey);
+        badge->setPosition({size.width / 2, size.height - vanillaFaceSize().height / 2 + offset});
         this->addChild(badge);
     }
 
 public:
-    static void apply(GJDifficultySprite* target, GJGameLevel* level, bool enabled) {
+    static void apply(GJDifficultySprite* target, GJGameLevel* level, bool enabled, char const* offsetKey) {
         if (!target) return;
         if (auto old = target->getChildByID("overlay"_spr)) {
             old->removeFromParent();
@@ -103,6 +97,7 @@ public:
         node->autorelease();
         node->setID("overlay"_spr);
         node->m_target = target;
+        node->m_offsetKey = offsetKey;
         node->m_levelID = level->m_levelID.value();
         target->addChild(node, 5);
         node->redraw();
@@ -160,11 +155,11 @@ class RankPopup : public geode::Popup {
 
         float const width = m_mainLayer->getContentWidth();
         for (int i = 0; i < static_cast<int>(tiers::ALL.size()); ++i) {
-            auto badge = makeBadge(i, 0);
+            auto badge = makeBadge(i, 1.f);
             auto const face = vanillaFaceSize();
             auto holder = CCNode::create();
             holder->setContentSize({column - 4.f, face.height + 30.f});
-            badge->setPosition({holder->getContentWidth() / 2, holder->getContentHeight()});
+            badge->setPosition({holder->getContentWidth() / 2, holder->getContentHeight() - face.height / 2});
             holder->addChild(badge);
 
             auto button = CCMenuItemExt::createSpriteExtra(holder, [this, i](auto) {
@@ -196,17 +191,67 @@ public:
 class $modify(LevelCell) {
     void loadCustomLevelCell() {
         LevelCell::loadCustomLevelCell();
-        Overlay::apply(findDifficulty(this), m_level, Mod::get()->getSettingValue<bool>("in-lists"));
+        Overlay::apply(findDifficulty(this), m_level, Mod::get()->getSettingValue<bool>("in-lists"), "list-offset");
     }
 };
 
 class $modify(FacesInfoLayer, LevelInfoLayer) {
+    struct Fields {
+        CCLabelBMFont* rank = nullptr;
+        std::unordered_map<CCNode*, float> moved; // node -> y after we moved it down
+    };
+
     void applyFace() {
-        Overlay::apply(m_difficultySprite, m_level, Mod::get()->getSettingValue<bool>("on-level-page"));
+        Overlay::apply(m_difficultySprite, m_level, Mod::get()->getSettingValue<bool>("on-level-page"), "page-offset");
+        placeRank(0.f);
     }
+
+    // moves a node down once; if the game puts it back, moves it again
+    void moveDown(CCNode* node, float amount) {
+        if (!node) return;
+        auto it = m_fields->moved.find(node);
+        if (it != m_fields->moved.end() && std::abs(it->second - node->getPositionY()) < 0.01f) return;
+        node->setPositionY(node->getPositionY() - amount);
+        m_fields->moved[node] = node->getPositionY();
+    }
+
+    // "No. 46" directly under the star count
+    void placeRank(float) {
+        int const position = m_level ? aredl::positionOf(m_level->m_levelID.value()) : 0;
+        bool const show = position > 0 && isExtreme(m_level) && m_starsLabel && m_difficultySprite
+            && Mod::get()->getSettingValue<bool>("on-level-page")
+            && Mod::get()->getSettingValue<bool>("show-rank");
+        if (!show) {
+            if (m_fields->rank) m_fields->rank->setVisible(false);
+            return;
+        }
+        if (!m_fields->rank) {
+            auto label = CCLabelBMFont::create("", "bigFont.fnt");
+            label->setID("rank"_spr);
+            m_starsLabel->getParent()->addChild(label, m_starsLabel->getZOrder());
+            m_fields->rank = label;
+        }
+        auto label = m_fields->rank;
+        label->setVisible(true);
+        label->setString(fmt::format("No. {}", position).c_str());
+        label->setScale(0.3f * Mod::get()->getSettingValue<double>("text-scale"));
+        float const height = label->getScaledContentSize().height;
+        label->setPosition({
+            m_difficultySprite->getPositionX(),
+            m_starsLabel->getPositionY() - m_starsLabel->getScaledContentSize().height / 2 - height / 2
+        });
+        // make room for it
+        moveDown(m_orbsIcon, height);
+        moveDown(m_orbsLabel, height);
+        if (m_coins) {
+            for (auto coin : CCArrayExt<CCNode*>(m_coins)) moveDown(coin, height);
+        }
+    }
+
     bool init(GJGameLevel* level, bool challenge) {
         if (!LevelInfoLayer::init(level, challenge)) return false;
         applyFace();
+        this->schedule(schedule_selector(FacesInfoLayer::placeRank));
         return true;
     }
     void levelDownloadFinished(GJGameLevel* level) {

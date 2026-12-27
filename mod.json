@@ -3,7 +3,7 @@
   "gd": { "win": "2.2091" },
   "id": "yourname.aredl-faces",
   "name": "AREDL Demon Faces",
-  "version": "v0.1.0",
+  "version": "v0.2.0",
   "developer": "yourname",
   "description": "Custom difficulty faces and ranks for extreme demons, based on the AREDL.",
   "resources": { "sprites": ["resources/*.png"] },
@@ -11,7 +11,9 @@
     "in-lists": { "name": "Faces In Level Lists", "description": "Search results and saved levels.", "type": "bool", "default": true },
     "on-level-page": { "name": "Faces On Level Page", "type": "bool", "default": true },
     "show-rank": { "name": "Show AREDL Rank", "type": "bool", "default": true },
-    "face-scale": { "name": "Face Size", "type": "float", "default": 1.0, "min": 0.5, "max": 1.6 },
+    "face-size": { "name": "Face Size", "type": "float", "default": 1.15, "min": 0.5, "max": 1.6 },
+    "list-offset": { "name": "Face Height In Lists", "description": "Positive moves up.", "type": "float", "default": 0.0, "min": -20.0, "max": 20.0 },
+    "page-offset": { "name": "Face Height On Level Page", "description": "Positive moves up.", "type": "float", "default": 0.0, "min": -20.0, "max": 20.0 },
     "text-scale": { "name": "Text Size", "type": "float", "default": 1.0, "min": 0.5, "max": 1.6 }
   }
 }

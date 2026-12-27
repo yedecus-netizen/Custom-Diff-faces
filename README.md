@@ -11,6 +11,8 @@ Infernal 101-150, Apocalyptic 151-250, Nightmare 251-500, Extreme 501 and lower.
 
 ## Behaviour
 - Only extreme demons that are on the AREDL change.
+- The AREDL number appears only on the level page, under the star count.
+- If a face sits high or low, adjust "Face Height" in the mod settings.
 - Demon filter: press + beside Extreme Demon and pick a rank to open its levels, hardest first.
   The search text and other filters are not applied to these results.
 - Ranks are saved between sessions and refreshed at launch and when you open search.
