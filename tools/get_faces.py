@@ -1,4 +1,4 @@
-
+# Downloads the face images, trims empty borders and writes resources/ and logo.png.
 import io, pathlib, urllib.request
 from PIL import Image
 
