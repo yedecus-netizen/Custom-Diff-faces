@@ -29,9 +29,9 @@ CCSize vanillaFaceSize() {
     return {30.f, 30.f};
 }
 
-// Face and name. The node's origin is the CENTRE of the game's own face, so a bigger
+// Face, with optional lines under it. The node's origin is the CENTRE of the game's own face, so a bigger
 // face grows evenly around it and stays in the middle of the rating fire.
-CCNode* makeBadge(int tierIndex, float faceScale) {
+CCNode* makeBadge(int tierIndex, float faceScale, bool showName, int rank = 0) {
     auto const& tier = tiers::ALL[tierIndex];
     auto const base = vanillaFaceSize();
     float const textScale = Mod::get()->getSettingValue<double>("text-scale");
@@ -46,8 +46,11 @@ CCNode* makeBadge(int tierIndex, float faceScale) {
     node->addChild(face);
 
     float y = -base.height * faceScale / 2 - 0.5f;
-    for (char const* text : {tier.name, "Demon"}) {
-        auto label = CCLabelBMFont::create(text, "bigFont.fnt");
+    std::vector<std::string> lines;
+    if (showName) lines = {tier.name, "Demon"};
+    if (rank > 0) lines.push_back(fmt::format("No. {}", rank));
+    for (auto const& text : lines) {
+        auto label = CCLabelBMFont::create(text.c_str(), "bigFont.fnt");
         label->limitLabelWidth(base.width * 1.5f * textScale, 0.28f * textScale, 0.05f);
         label->setAnchorPoint({0.5f, 1.f});
         label->setPosition({0.f, y});
@@ -76,7 +79,10 @@ class Overlay : public CCNode {
             return;
         }
         m_target->setOpacity(0);
-        auto badge = makeBadge(tier, Mod::get()->getSettingValue<double>("face-size"));
+        // lists show only the face (and the number, if you turn it on)
+        bool const inList = std::string_view(m_offsetKey) == "list-offset";
+        int const rank = inList && Mod::get()->getSettingValue<bool>("rank-in-lists") ? position : 0;
+        auto badge = makeBadge(tier, Mod::get()->getSettingValue<double>("face-size"), !inList, rank);
         auto const size = m_target->getContentSize();
         // exactly where the game draws its face: at the top of the difficulty sprite
         float const offset = Mod::get()->getSettingValue<double>(m_offsetKey);
@@ -155,7 +161,7 @@ class RankPopup : public geode::Popup {
 
         float const width = m_mainLayer->getContentWidth();
         for (int i = 0; i < static_cast<int>(tiers::ALL.size()); ++i) {
-            auto badge = makeBadge(i, 1.f);
+            auto badge = makeBadge(i, 1.f, true);
             auto const face = vanillaFaceSize();
             auto holder = CCNode::create();
             holder->setContentSize({column - 4.f, face.height + 30.f});
@@ -220,7 +226,7 @@ class $modify(FacesInfoLayer, LevelInfoLayer) {
         int const position = m_level ? aredl::positionOf(m_level->m_levelID.value()) : 0;
         bool const show = position > 0 && isExtreme(m_level) && m_starsLabel && m_difficultySprite
             && Mod::get()->getSettingValue<bool>("on-level-page")
-            && Mod::get()->getSettingValue<bool>("show-rank");
+            && Mod::get()->getSettingValue<bool>("rank-on-page");
         if (!show) {
             if (m_fields->rank) m_fields->rank->setVisible(false);
             return;
